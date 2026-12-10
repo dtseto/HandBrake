@@ -1657,6 +1657,13 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
     if (denoise != 0)
     {
         int filter_id = denoise;
+#if defined(__APPLE__)
+        if (denoise == HB_FILTER_HQDN3D &&
+            hb_dict_get_bool(preset, "PictureDenoiseMetal"))
+        {
+            filter_id = HB_FILTER_HQDN3D_VT;
+        }
+#endif
         const char *denoise_preset, *denoise_tune, *denoise_custom;
         denoise_preset = hb_value_get_string(
                             hb_dict_get(preset, "PictureDenoisePreset"));
@@ -1667,7 +1674,7 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
             denoise_custom = hb_value_get_string(
                         hb_dict_get(preset, "PictureDenoiseCustom"));
 
-            filter_settings = hb_generate_filter_settings(filter_id,
+            filter_settings = hb_generate_filter_settings(denoise,
                                 denoise_preset, denoise_tune, denoise_custom);
             if (filter_settings == NULL)
             {

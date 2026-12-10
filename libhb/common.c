@@ -5583,6 +5583,9 @@ hb_filter_object_t * hb_filter_get( int filter_id )
         case HB_FILTER_DEBLOCK_VT:
             filter = &hb_filter_deblock_vt;
             break;
+        case HB_FILTER_HQDN3D_VT:
+            filter = &hb_filter_hqdn3d_vt;
+            break;
 #endif
 
         case HB_AUDIO_FILTER_ADECLICK:

@@ -101,6 +101,7 @@ static char *  deband              = NULL;
 static int     hqdn3d_disable      = 0;
 static int     hqdn3d_custom       = 0;
 static char *  hqdn3d              = NULL;
+static int     hqdn3d_metal        = 0;
 static int     nlmeans_disable     = 0;
 static int     nlmeans_custom      = 0;
 static char *  nlmeans             = NULL;
@@ -2316,6 +2317,7 @@ static void ShowHelp(void)
     showFilterDefault(out, HB_FILTER_HQDN3D);
     fprintf( out,
 "   --no-hqdn3d             Disable preset hqdn3d filter\n"
+"   --hqdn3d-metal[=string]  Request opt-in Metal hqdn3d; CPU fallback\n"
 "   --denoise[=string]      Legacy alias for '--hqdn3d'\n"
 "   --bm3d[=string]         Denoise video with BM3D advanced denoising\n");
     showFilterPresets(out, HB_FILTER_BM3D);
@@ -2936,7 +2938,8 @@ static int ParseOptions( int argc, char ** argv )
             { "no-deband",   no_argument,       &deband_disable,  1 },
             { "denoise",     optional_argument, NULL,    '8' },
             { "hqdn3d",      optional_argument, NULL,    '8' },
-            { "no-hqdn3d",   no_argument,       &hqdn3d_disable,      1 },
+            { "hqdn3d-metal", optional_argument, NULL, FILTER_HQDN3D_METAL },
+            { "no-hqdn3d",  no_argument,       &hqdn3d_disable,     1 },
             { "bm3d",        optional_argument, NULL,    FILTER_BM3D },
             { "no-bm3d",     no_argument,       &bm3d_disable,        1 },
             { "nlmeans",     optional_argument, NULL,    FILTER_NLMEANS },
@@ -3478,6 +3481,7 @@ static int ParseOptions( int argc, char ** argv )
                 deblock_tune = strdup(optarg);
                 break;
             case '8':
+                hqdn3d_metal = 0;
                 free(hqdn3d);
                 if (optarg != NULL)
                 {
@@ -3487,6 +3491,24 @@ static int ParseOptions( int argc, char ** argv )
                 {
                     hqdn3d = strdup(hb_filter_param_get_default_preset(HB_FILTER_HQDN3D));
                 }
+                break;
+            case FILTER_HQDN3D_METAL:
+                hqdn3d_metal = 1;
+                free(hqdn3d);
+                if (optarg != NULL)
+                {
+                    hqdn3d = strdup(optarg);
+                }
+                else
+                {
+                    hqdn3d = strdup(hb_filter_param_get_default_preset(HB_FILTER_HQDN3D));
+                }
+#if defined(__APPLE_CC__)
+                hw_decode = HB_DECODE_VIDEOTOOLBOX;
+#else
+                hqdn3d_metal = 0;
+                fprintf(stderr, "Metal hqdn3d is unavailable on this platform; using CPU hqdn3d.\n");
+#endif
                 break;
             case FILTER_DEBAND:
                 free(deband);
@@ -5505,6 +5527,7 @@ static hb_dict_t * PreparePreset(const char *preset_name)
     if (hqdn3d != NULL)
     {
         hb_dict_set(preset, "PictureDenoiseFilter", hb_value_string("hqdn3d"));
+        hb_dict_set_bool(preset, "PictureDenoiseMetal", hqdn3d_metal);
         if (!hqdn3d_custom)
         {
             hb_dict_set(preset, "PictureDenoisePreset",

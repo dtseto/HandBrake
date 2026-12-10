@@ -549,6 +549,7 @@ void hb_vt_setup_hw_filters(hb_job_t *job)
         replace_filter(job, HB_FILTER_GRAYSCALE, HB_FILTER_GRAYSCALE_VT);
         replace_filter(job, HB_FILTER_LAPSHARP, HB_FILTER_LAPSHARP_VT);
         replace_filter(job, HB_FILTER_UNSHARP, HB_FILTER_UNSHARP_VT);
+        replace_filter(job, HB_FILTER_HQDN3D, HB_FILTER_HQDN3D_VT);
 
         int count = hb_list_count(job->list_filter);
         if (count)

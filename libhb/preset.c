@@ -1785,6 +1785,13 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
                                 hb_dict_get(preset, "PictureDeblockTune"));
         const char * deblock_custom = hb_value_get_string(
                                 hb_dict_get(preset, "PictureDeblockCustom"));
+        int deblock_filter_id = HB_FILTER_DEBLOCK;
+#if defined(__APPLE__)
+        if (hb_dict_get_bool(preset, "PictureDeblockMetal"))
+        {
+            deblock_filter_id = HB_FILTER_DEBLOCK_VT;
+        }
+#endif
         filter_settings = hb_generate_filter_settings(HB_FILTER_DEBLOCK,
                                     deblock, deblock_tune, deblock_custom);
         if (filter_settings == NULL)
@@ -1795,7 +1802,7 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
         else if (!hb_dict_get_bool(filter_settings, "disable"))
         {
             filter_dict = hb_dict_init();
-            hb_dict_set(filter_dict, "ID", hb_value_int(HB_FILTER_DEBLOCK));
+            hb_dict_set(filter_dict, "ID", hb_value_int(deblock_filter_id));
             hb_dict_set(filter_dict, "Settings", filter_settings);
             hb_add_filter2(filter_list, filter_dict);
         }

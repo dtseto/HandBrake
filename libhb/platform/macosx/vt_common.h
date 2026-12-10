@@ -23,3 +23,6 @@ const char * const * hb_vt_level_get_names(int encoder);
 hb_buffer_t * hb_vt_buffer_dup(const hb_buffer_t *src);
 
 void hb_vt_setup_hw_filters(hb_job_t *job);
+void hb_vt_setup_cpu_filters(hb_job_t *job);
+int hb_vt_deblock_pix_fmt_supported(int pix_fmt);
+int hb_vt_hqdn3d_pix_fmt_supported(int pix_fmt);

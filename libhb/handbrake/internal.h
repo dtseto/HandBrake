@@ -476,6 +476,8 @@ extern hb_filter_object_t hb_filter_grayscale_vt;
 extern hb_filter_object_t hb_filter_pad_vt;
 extern hb_filter_object_t hb_filter_lapsharp_vt;
 extern hb_filter_object_t hb_filter_unsharp_vt;
+extern hb_filter_object_t hb_filter_deblock_vt;
+extern hb_filter_object_t hb_filter_hqdn3d_vt;
 #endif
 
 extern hb_filter_object_t hb_filter_adeclick;

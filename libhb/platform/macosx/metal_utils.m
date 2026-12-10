@@ -9,7 +9,16 @@
 
 #include "handbrake/common.h"
 #include "metal_utils.h"
+#include "metal_availability.h"
 #include "cv_utils.h"
+
+int hb_metal_device_available(void)
+{
+    NSArray<id<MTLDevice>> *devices = MTLCopyAllDevices();
+    int available = devices.count > 0;
+    [devices release];
+    return available;
+}
 
 hb_metal_context_t * hb_metal_context_init(const char *metallib_data,
                                            size_t metallib_len,

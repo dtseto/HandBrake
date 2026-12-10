@@ -2371,6 +2371,8 @@ static void ShowHelp(void)
     fprintf( out,
 "                           Applies to lapsharp presets only (does not affect\n"
 "                           custom settings)\n"
+"   --lapsharp-metal[=string] Request VideoToolbox/Metal Lapsharp;\n"
+"                           software decoding uses the CPU filter path\n"
 "   -7, --deblock[=string]  Deblock video with avfilter deblock\n");
     showFilterPresets(out, HB_FILTER_DEBLOCK);
     showFilterKeys(out, HB_FILTER_DEBLOCK);
@@ -2774,6 +2776,7 @@ static int ParseOptions( int argc, char ** argv )
     #define FILTER_UNSHARP_TUNE  314
     #define FILTER_LAPSHARP      315
     #define FILTER_LAPSHARP_TUNE 316
+    #define FILTER_LAPSHARP_METAL 351
     #define JSON_LOGGING         317
     #define SSA_FILE             318
     #define SSA_OFFSET           319
@@ -2939,6 +2942,7 @@ static int ParseOptions( int argc, char ** argv )
             { "no-unsharp",  no_argument,       &unsharp_disable,     1 },
             { "unsharp-tune",required_argument, NULL,    FILTER_UNSHARP_TUNE },
             { "lapsharp",    optional_argument, NULL,    FILTER_LAPSHARP },
+            { "lapsharp-metal", optional_argument, NULL, FILTER_LAPSHARP_METAL },
             { "no-lapsharp", no_argument,       &lapsharp_disable,     1 },
             { "lapsharp-tune", required_argument, NULL,  FILTER_LAPSHARP_TUNE },
             { "detelecine",  optional_argument, NULL,    '9' },
@@ -3546,6 +3550,24 @@ static int ParseOptions( int argc, char ** argv )
                 {
                     lapsharp = strdup(hb_filter_param_get_default_preset(HB_FILTER_LAPSHARP));
                 }
+                break;
+            case FILTER_LAPSHARP_METAL:
+                free(lapsharp);
+                if (optarg != NULL)
+                {
+                    lapsharp = strdup(optarg);
+                }
+                else
+                {
+                    lapsharp = strdup(hb_filter_param_get_default_preset(HB_FILTER_LAPSHARP));
+                }
+#if defined(__APPLE_CC__)
+                // Best effort only: avoid forcing hardware decode so unsupported
+                // sources can retain the software decode + CPU filter path.
+                hw_decode = HB_DECODE_VIDEOTOOLBOX;
+#else
+                fprintf(stderr, "Metal Lapsharp is unavailable on this platform; using CPU Lapsharp.\n");
+#endif
                 break;
             case FILTER_LAPSHARP_TUNE:
                 free(lapsharp_tune);

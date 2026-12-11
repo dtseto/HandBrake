@@ -52,6 +52,8 @@ namespace HandBrake.Interop.Interop.HbLib
         // Finally filters that don't care what order they are in,
         // except that they must be after the above filters
         HB_FILTER_AVFILTER,
+        HB_FILTER_DEBLOCK_VT,
+        HB_FILTER_HQDN3D_VT,
 
         HB_FILTER_LAST,
         // wrapper filter for frame based multi-threading of simple filters

@@ -9,6 +9,7 @@
 
 #include "vt_common.h"
 #include "cv_utils.h"
+#include "metal_availability.h"
 #include "handbrake/hbffmpeg.h"
 
 #include <VideoToolbox/VideoToolbox.h>
@@ -442,11 +443,15 @@ static int are_filters_supported(hb_list_t *filters)
             case HB_FILTER_ROTATE:
             case HB_FILTER_PAD:
             case HB_FILTER_GRAYSCALE:
-            case HB_FILTER_LAPSHARP:
-            case HB_FILTER_UNSHARP:
             case HB_FILTER_RENDER_SUB:
             case HB_FILTER_FORMAT:
             case HB_FILTER_RPU:
+                break;
+            case HB_FILTER_LAPSHARP:
+            case HB_FILTER_UNSHARP:
+            case HB_FILTER_DEBLOCK_VT:
+            case HB_FILTER_HQDN3D_VT:
+                supported = hb_metal_device_available();
                 break;
             default:
                 supported = 0;
@@ -461,6 +466,25 @@ static int are_filters_supported(hb_list_t *filters)
     }
 
     return ret;
+}
+
+int hb_vt_deblock_pix_fmt_supported(int pix_fmt)
+{
+    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(pix_fmt);
+    if (desc == NULL || desc->nb_components != 3 ||
+        desc->log2_chroma_w != 1 || desc->log2_chroma_h != 1 ||
+        (desc->flags & AV_PIX_FMT_FLAG_RGB))
+    {
+        return 0;
+    }
+    return desc->comp[0].depth == 8 || desc->comp[0].depth == 10;
+}
+
+int hb_vt_hqdn3d_pix_fmt_supported(int pix_fmt)
+{
+    if (pix_fmt != AV_PIX_FMT_NV12 && pix_fmt != AV_PIX_FMT_P010LE)
+        return 0;
+    return hb_vt_deblock_pix_fmt_supported(pix_fmt);
 }
 
 static void fix_prores_pix_fmt(hb_job_t *job)
@@ -502,6 +526,12 @@ static void replace_filter(hb_job_t *job, int prev_filter_id, int new_filter_id)
     }
 }
 
+void hb_vt_setup_cpu_filters(hb_job_t *job)
+{
+    replace_filter(job, HB_FILTER_DEBLOCK_VT, HB_FILTER_DEBLOCK);
+    replace_filter(job, HB_FILTER_HQDN3D_VT, HB_FILTER_HQDN3D);
+}
+
 void hb_vt_setup_hw_filters(hb_job_t *job)
 {
     if (job->hw_pix_fmt == AV_PIX_FMT_VIDEOTOOLBOX)
@@ -519,6 +549,7 @@ void hb_vt_setup_hw_filters(hb_job_t *job)
         replace_filter(job, HB_FILTER_GRAYSCALE, HB_FILTER_GRAYSCALE_VT);
         replace_filter(job, HB_FILTER_LAPSHARP, HB_FILTER_LAPSHARP_VT);
         replace_filter(job, HB_FILTER_UNSHARP, HB_FILTER_UNSHARP_VT);
+        replace_filter(job, HB_FILTER_HQDN3D, HB_FILTER_HQDN3D_VT);
 
         int count = hb_list_count(job->list_filter);
         if (count)

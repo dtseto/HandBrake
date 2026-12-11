@@ -1500,8 +1500,34 @@ static void sanitize_filter_list_post(hb_job_t *job)
 #ifdef __APPLE__
     if (job->hw_pix_fmt == AV_PIX_FMT_VIDEOTOOLBOX)
     {
-        hb_vt_setup_hw_filters(job);
-        return;
+        int deblock_unsupported =
+            hb_filter_find(job->list_filter, HB_FILTER_DEBLOCK_VT) != NULL &&
+            !hb_vt_deblock_pix_fmt_supported(job->input_pix_fmt);
+        int hqdn3d_unsupported =
+            hb_filter_find(job->list_filter, HB_FILTER_HQDN3D_VT) != NULL &&
+            !hb_vt_hqdn3d_pix_fmt_supported(job->input_pix_fmt);
+        if (deblock_unsupported || hqdn3d_unsupported)
+        {
+            hb_log("videotoolbox: unsupported filter pixel format %s; using CPU filters",
+                   av_get_pix_fmt_name(job->input_pix_fmt));
+            hb_vt_setup_cpu_filters(job);
+            AVBufferRef *hw_device_ctx = job->hw_device_ctx;
+            av_buffer_unref(&hw_device_ctx);
+            job->hw_device_ctx = NULL;
+            job->hw_accel = NULL;
+            job->hw_pix_fmt = AV_PIX_FMT_NONE;
+            job->hw_decode = 0;
+            job->input_pix_fmt = hb_get_best_pix_fmt(job);
+        }
+        else
+        {
+            hb_vt_setup_hw_filters(job);
+            return;
+        }
+    }
+    else
+    {
+        hb_vt_setup_cpu_filters(job);
     }
 #endif
 

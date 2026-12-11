@@ -520,10 +520,22 @@ void hb_avfilter_combine( hb_list_t * list)
         hb_filter_private_t * pv = filter->private_data;
         switch (filter->id)
         {
+            case HB_FILTER_DEBLOCK:
+            {
+                if (filter->skip)
+                {
+                    settings = pv->avfilters;
+                }
+                else
+                {
+                    /* Active Deblock owns this filter position; end any AVFilter run. */
+                    settings = NULL;
+                    avfilter = NULL;
+                }
+            } break;
             case HB_FILTER_AVFILTER:
             case HB_FILTER_YADIF:
             case HB_FILTER_BWDIF:
-            case HB_FILTER_DEBLOCK:
             case HB_FILTER_BM3D:
             case HB_FILTER_DEBAND:
             case HB_FILTER_CROP_SCALE:

@@ -94,6 +94,7 @@ static int     deblock_disable     = 0;
 static int     deblock_custom      = 0;
 static char *  deblock             = NULL;
 static char *  deblock_tune        = NULL;
+static int     deblock_vimage      = 0;
 static int     deband_disable      = 0;
 static int     deband_custom       = 0;
 static char *  deband              = NULL;
@@ -2385,6 +2386,9 @@ static void ShowHelp(void)
     fprintf( out,
 "                           Applies to deblock presets only (does not affect\n"
 "                           custom settings)\n"
+"   --deblock-vimage       Use Apple Accelerate for exact weak Deblock;\n"
+"                           defaults to ultralight/medium and falls back to CPU\n"
+"                           if the preset, pixel format, or platform is unsupported\n"
 "   --deband[=string]       Remove banding artifacts (common in anime,\n"
 "                           gradients, dark scenes)\n");
     showFilterPresets(out, HB_FILTER_DEBAND);
@@ -2805,6 +2809,7 @@ static int ParseOptions( int argc, char ** argv )
     #define AUDIO_STEREOWIDEN             349
     #define AUDIO_LOUDNORM                350
     #define FILTER_LAPSHARP_VIMAGE        351
+    #define FILTER_DEBLOCK_VIMAGE         352
 
     for( ;; )
     {
@@ -2917,6 +2922,7 @@ static int ParseOptions( int argc, char ** argv )
             { "deblock",     optional_argument, NULL,    '7' },
             { "no-deblock",  no_argument,       &deblock_disable,     1 },
             { "deblock-tune",required_argument, NULL,    FILTER_DEBLOCK_TUNE },
+            { "deblock-vimage", no_argument, NULL, FILTER_DEBLOCK_VIMAGE },
             { "deband",      optional_argument, NULL,    FILTER_DEBAND },
             { "no-deband",   no_argument,       &deband_disable,  1 },
             { "denoise",     optional_argument, NULL,    '8' },
@@ -3442,6 +3448,17 @@ static int ParseOptions( int argc, char ** argv )
             case FILTER_DEBLOCK_TUNE:
                 free(deblock_tune);
                 deblock_tune = strdup(optarg);
+                break;
+            case FILTER_DEBLOCK_VIMAGE:
+                deblock_vimage = 1;
+                if (deblock == NULL)
+                {
+                    deblock = strdup("ultralight");
+                }
+                if (deblock_tune == NULL)
+                {
+                    deblock_tune = strdup("medium");
+                }
                 break;
             case '8':
                 free(hqdn3d);
@@ -5591,6 +5608,10 @@ static hb_dict_t * PreparePreset(const char *preset_name)
     }
     if (deblock != NULL)
     {
+        if (deblock_vimage)
+        {
+            hb_dict_set_string(preset, "PictureDeblockBackend", "vimage");
+        }
         if (!deblock_custom)
         {
             hb_dict_set_string(preset, "PictureDeblockPreset", deblock);

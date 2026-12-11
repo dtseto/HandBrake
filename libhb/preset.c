@@ -1787,6 +1787,8 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
     // Deblock filter
     const char * deblock = hb_value_get_string(
                                 hb_dict_get(preset, "PictureDeblockPreset"));
+    const char * deblock_backend = hb_value_get_string(
+                                hb_dict_get(preset, "PictureDeblockBackend"));
     if (deblock != NULL)
     {
         const char * deblock_tune   = hb_value_get_string(
@@ -1802,6 +1804,11 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
         }
         else if (!hb_dict_get_bool(filter_settings, "disable"))
         {
+            if (deblock_backend != NULL &&
+                !strcasecmp(deblock_backend, "vimage"))
+            {
+                hb_dict_set_string(filter_settings, "implementation", "vimage");
+            }
             filter_dict = hb_dict_init();
             hb_dict_set(filter_dict, "ID", hb_value_int(HB_FILTER_DEBLOCK));
             hb_dict_set(filter_dict, "Settings", filter_settings);

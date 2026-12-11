@@ -119,6 +119,7 @@ static int     lapsharp_disable    = 0;
 static int     lapsharp_custom     = 0;
 static char *  lapsharp            = NULL;
 static char *  lapsharp_tune       = NULL;
+static int     lapsharp_vimage     = 0;
 static int     detelecine_disable  = 0;
 static int     detelecine_custom   = 0;
 static char *  detelecine          = NULL;
@@ -2370,6 +2371,8 @@ static void ShowHelp(void)
     fprintf( out,
 "                           Applies to lapsharp presets only (does not affect\n"
 "                           custom settings)\n"
+"   --lapsharp-vimage       Use Apple vImage for Lapsharp; defaults to\n"
+"                           ultralight and falls back to CPU if unsupported\n"
 "   -7, --deblock[=string]  Deblock video with avfilter deblock\n");
     showFilterPresets(out, HB_FILTER_DEBLOCK);
     showFilterKeys(out, HB_FILTER_DEBLOCK);
@@ -2801,6 +2804,7 @@ static int ParseOptions( int argc, char ** argv )
     #define AUDIO_CROSSFEED               348
     #define AUDIO_STEREOWIDEN             349
     #define AUDIO_LOUDNORM                350
+    #define FILTER_LAPSHARP_VIMAGE        351
 
     for( ;; )
     {
@@ -2932,6 +2936,7 @@ static int ParseOptions( int argc, char ** argv )
             { "lapsharp",    optional_argument, NULL,    FILTER_LAPSHARP },
             { "no-lapsharp", no_argument,       &lapsharp_disable,     1 },
             { "lapsharp-tune", required_argument, NULL,  FILTER_LAPSHARP_TUNE },
+            { "lapsharp-vimage", no_argument, NULL, FILTER_LAPSHARP_VIMAGE },
             { "detelecine",  optional_argument, NULL,    '9' },
             { "no-detelecine", no_argument,     &detelecine_disable,  1 },
             { "no-comb-detect", no_argument,    &comb_detect_disable, 1 },
@@ -3541,6 +3546,13 @@ static int ParseOptions( int argc, char ** argv )
             case FILTER_LAPSHARP_TUNE:
                 free(lapsharp_tune);
                 lapsharp_tune = strdup(optarg);
+                break;
+            case FILTER_LAPSHARP_VIMAGE:
+                lapsharp_vimage = 1;
+                if (lapsharp == NULL)
+                {
+                    lapsharp = strdup("ultralight");
+                }
                 break;
             case '9':
                 free(detelecine);
@@ -5555,6 +5567,10 @@ static hb_dict_t * PreparePreset(const char *preset_name)
     if (lapsharp != NULL)
     {
         hb_dict_set(preset, "PictureSharpenFilter", hb_value_string("lapsharp"));
+        if (lapsharp_vimage)
+        {
+            hb_dict_set(preset, "PictureSharpenBackend", hb_value_string("vimage"));
+        }
         if (!lapsharp_custom)
         {
             hb_dict_set(preset, "PictureSharpenPreset",

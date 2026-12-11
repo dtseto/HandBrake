@@ -1728,6 +1728,7 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
 
     // Sharpen filter
     const char *sharpen_filter, *sharpen_preset, *sharpen_tune, *sharpen_custom;
+    const char *sharpen_backend;
     sharpen_filter = hb_value_get_string(hb_dict_get(preset,
                                                    "PictureSharpenFilter"));
     sharpen_preset = hb_value_get_string(hb_dict_get(preset,
@@ -1736,6 +1737,8 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
                                                    "PictureSharpenTune"));
     sharpen_custom = hb_value_get_string(hb_dict_get(preset,
                                                    "PictureSharpenCustom"));
+    sharpen_backend = hb_value_get_string(hb_dict_get(preset,
+                                                    "PictureSharpenBackend"));
     if (sharpen_filter != NULL && sharpen_preset != NULL &&
         strcasecmp(sharpen_filter, "off"))
     {
@@ -1765,6 +1768,11 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
         }
         else if (!hb_dict_get_bool(filter_settings, "disable"))
         {
+            if (filter_id == HB_FILTER_LAPSHARP && sharpen_backend != NULL &&
+                !strcasecmp(sharpen_backend, "vimage"))
+            {
+                hb_dict_set_string(filter_settings, "implementation", "vimage");
+            }
             filter_dict = hb_dict_init();
             hb_dict_set(filter_dict, "ID", hb_value_int(filter_id));
             hb_dict_set(filter_dict, "Settings", filter_settings);

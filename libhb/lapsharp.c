@@ -8,11 +8,13 @@
  */
 
 #include "handbrake/handbrake.h"
+#include "accelerate_filter.h"
 
 #define LAPSHARP_STRENGTH_LUMA_DEFAULT   0.2
 #define LAPSHARP_STRENGTH_CHROMA_DEFAULT 0.2
 
 #define LAPSHARP_KERNELS 4
+#define LAPSHARP_KERNEL_ISOLAP 1
 #define LAPSHARP_KERNEL_LUMA_DEFAULT   2
 #define LAPSHARP_KERNEL_CHROMA_DEFAULT 2
 
@@ -87,8 +89,16 @@ static kernel_t kernels[] =
 
 struct hb_filter_private_s
 {
-    int depth;
+    int use_vimage;
+    hb_accelerate_filter_context_t *accelerate_contexts;
+    uint8_t *accelerate_enabled;
+    int accelerate_context_count;
+    int accelerate_max_width;
+    int accelerate_max_height;
+    const int *accelerate_kernels[3];
+    int accelerate_kernel_sizes[3];
 
+    int depth;
     lapsharp_plane_context_t plane_ctx[3];
 
     hb_filter_init_t         input;
@@ -97,11 +107,13 @@ struct hb_filter_private_s
 
 static int hb_lapsharp_init(hb_filter_object_t *filter,
                             hb_filter_init_t   *init);
-
+static int hb_lapsharp_init_thread(hb_filter_object_t *filter, int threads);
 static int hb_lapsharp_work(hb_filter_object_t *filter,
-                            hb_buffer_t ** buf_in,
-                            hb_buffer_t ** buf_out);
-
+                           hb_buffer_t ** buf_in,
+                           hb_buffer_t ** buf_out);
+static int hb_lapsharp_work_thread(hb_filter_object_t *filter,
+                                  hb_buffer_t ** buf_in,
+                                  hb_buffer_t ** buf_out, int thread);
 static void hb_lapsharp_close(hb_filter_object_t *filter);
 
 static const char hb_lapsharp_template[] =
@@ -117,7 +129,9 @@ hb_filter_object_t hb_filter_lapsharp =
     .short_name        = "lapsharp",
     .settings          = NULL,
     .init              = hb_lapsharp_init,
+    .init_thread       = hb_lapsharp_init_thread,
     .work              = hb_lapsharp_work,
+    .work_thread       = hb_lapsharp_work_thread,
     .close             = hb_lapsharp_close,
     .settings_template = hb_lapsharp_template,
 };
@@ -227,6 +241,9 @@ static int hb_lapsharp_init(hb_filter_object_t *filter,
 
         hb_dict_extract_double(&pv->plane_ctx[2].strength, dict, "cr-strength");
         hb_dict_extract_string(&kernel_string[2],          dict, "cr-kernel");
+        const char *implementation = hb_dict_get_string(dict, "implementation");
+        pv->use_vimage = implementation != NULL &&
+                         !strcasecmp(implementation, "vimage");
     }
 
     // Convert kernel user string to internal id
@@ -298,12 +315,131 @@ static int hb_lapsharp_init(hb_filter_object_t *filter,
             ctx->kernel = c ? LAPSHARP_KERNEL_CHROMA_DEFAULT : LAPSHARP_KERNEL_LUMA_DEFAULT;
         }
     }
+    if (pv->use_vimage)
+    {
+        int ultralight = 1;
+        for (int c = 0; c < 3; c++)
+        {
+            if (pv->plane_ctx[c].strength != 0.05 ||
+                pv->plane_ctx[c].kernel != LAPSHARP_KERNEL_ISOLAP)
+            {
+                ultralight = 0;
+            }
+        }
+        if (!ultralight)
+        {
+            pv->use_vimage = 0;
+            hb_log("lapsharp: vImage currently supports ultralight only; using CPU path");
+        }
+    }
+    if (pv->use_vimage)
+    {
+        int supported = 0;
+        if (hb_accelerate_filter_lapsharp_available())
+        {
+            const AVPixFmtDescriptor *pix_desc = av_pix_fmt_desc_get(init->pix_fmt);
+            supported = pv->depth == 8 && pix_desc != NULL &&
+                        pix_desc->nb_components == 3 &&
+                        pix_desc->log2_chroma_w == 1 &&
+                        pix_desc->log2_chroma_h == 1 &&
+                        (pix_desc->flags & AV_PIX_FMT_FLAG_PLANAR) != 0 &&
+                        pix_desc->comp[0].depth == 8 &&
+                        pix_desc->comp[1].depth == 8 &&
+                        pix_desc->comp[2].depth == 8 &&
+                        pix_desc->comp[0].plane == 0 &&
+                        pix_desc->comp[1].plane == 1 &&
+                        pix_desc->comp[2].plane == 2;
+        }
+
+        if (supported)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                pv->accelerate_kernels[c] = kernels[pv->plane_ctx[c].kernel].mem;
+                pv->accelerate_kernel_sizes[c] = kernels[pv->plane_ctx[c].kernel].size;
+            }
+            pv->accelerate_max_width = hb_image_stride(
+                init->pix_fmt, init->geometry.width, 0);
+            pv->accelerate_max_height = init->geometry.height;
+        }
+        else
+        {
+            pv->use_vimage = 0;
+            hb_log("lapsharp: vImage unavailable for this format/platform; using CPU path");
+        }
+    }
+
     pv->output = *init;
+    if (pv->use_vimage)
+    {
+        hb_lapsharp_init_thread(filter, 1);
+    }
 
     return 0;
 }
 
-static void hb_lapsharp_close(hb_filter_object_t * filter)
+static void hb_lapsharp_close_accelerate_contexts(hb_filter_private_t *pv)
+{
+    if (pv->accelerate_contexts != NULL)
+    {
+        for (int thread = 0; thread < pv->accelerate_context_count; thread++)
+        {
+            hb_accelerate_filter_close(&pv->accelerate_contexts[thread]);
+        }
+    }
+    free(pv->accelerate_contexts);
+    free(pv->accelerate_enabled);
+    pv->accelerate_contexts = NULL;
+    pv->accelerate_enabled = NULL;
+    pv->accelerate_context_count = 0;
+}
+
+static int hb_lapsharp_init_thread(hb_filter_object_t *filter, int threads)
+{
+    hb_filter_private_t *pv = filter->private_data;
+
+    hb_lapsharp_close_accelerate_contexts(pv);
+    if (!pv->use_vimage)
+    {
+        return 0;
+    }
+    if (threads < 1)
+    {
+        threads = 1;
+    }
+
+    pv->accelerate_contexts = calloc(threads, sizeof(*pv->accelerate_contexts));
+    pv->accelerate_enabled = calloc(threads, sizeof(*pv->accelerate_enabled));
+    if (pv->accelerate_contexts == NULL || pv->accelerate_enabled == NULL)
+    {
+        hb_lapsharp_close_accelerate_contexts(pv);
+        pv->use_vimage = 0;
+        hb_log("lapsharp: vImage initialization failed; using CPU path");
+        return 0;
+    }
+
+    pv->accelerate_context_count = threads;
+    for (int thread = 0; thread < threads; thread++)
+    {
+        if (hb_accelerate_filter_lapsharp_init(
+                &pv->accelerate_contexts[thread], pv->accelerate_max_width,
+                pv->accelerate_max_height, pv->accelerate_kernels,
+                pv->accelerate_kernel_sizes) < 0)
+        {
+            hb_lapsharp_close_accelerate_contexts(pv);
+            pv->use_vimage = 0;
+            hb_log("lapsharp: vImage initialization failed; using CPU path");
+            return 0;
+        }
+        pv->accelerate_enabled[thread] = 1;
+    }
+
+    hb_log("lapsharp: using vImage Accelerate path (8-bit planar YUV420, %d thread contexts)",
+           threads);
+    return 0;
+}
+
+static void hb_lapsharp_close(hb_filter_object_t *filter)
 {
     hb_filter_private_t *pv = filter->private_data;
 
@@ -312,13 +448,21 @@ static void hb_lapsharp_close(hb_filter_object_t * filter)
         return;
     }
 
+    hb_lapsharp_close_accelerate_contexts(pv);
     free(pv);
     filter->private_data = NULL;
 }
 
 static int hb_lapsharp_work(hb_filter_object_t *filter,
-                           hb_buffer_t ** buf_in,
-                           hb_buffer_t ** buf_out)
+                            hb_buffer_t **buf_in,
+                            hb_buffer_t **buf_out)
+{
+    return hb_lapsharp_work_thread(filter, buf_in, buf_out, 0);
+}
+
+static int hb_lapsharp_work_thread(hb_filter_object_t *filter,
+                                   hb_buffer_t **buf_in,
+                                   hb_buffer_t **buf_out, int thread)
 {
     hb_filter_private_t *pv = filter->private_data;
     hb_buffer_t *in = *buf_in, *out;
@@ -338,17 +482,32 @@ static int hb_lapsharp_work(hb_filter_object_t *filter,
     out->f.color_range     = pv->output.color_range;
     out->f.chroma_location = pv->output.chroma_location;
 
-    int c;
-    for (c = 0; c < 3; c++)
+    int use_vimage = pv->use_vimage && thread >= 0 &&
+                     thread < pv->accelerate_context_count &&
+                     pv->accelerate_enabled[thread];
+    for (int c = 0; c < 3; c++)
     {
-        lapsharp_plane_context_t * ctx = &pv->plane_ctx[c];
-        hb_lapsharp(in->plane[c].data,
-                    out->plane[c].data,
-                    in->plane[c].width,
-                    in->plane[c].height,
-                    in->plane[c].stride,
-                    out->plane[c].stride,
-                    ctx);
+        lapsharp_plane_context_t *ctx = &pv->plane_ctx[c];
+        if (use_vimage &&
+            hb_accelerate_filter_lapsharp(
+                &pv->accelerate_contexts[thread], in->plane[c].data,
+                out->plane[c].data, in->plane[c].width, in->plane[c].height,
+                in->plane[c].stride, out->plane[c].stride,
+                kernels[ctx->kernel].mem, kernels[ctx->kernel].size,
+                kernels[ctx->kernel].coef, ctx->strength) == 0)
+        {
+            continue;
+        }
+        if (use_vimage)
+        {
+            pv->accelerate_enabled[thread] = 0;
+            use_vimage = 0;
+            hb_log("lapsharp: vImage processing failed; thread %d falling back to CPU path",
+                   thread);
+        }
+        hb_lapsharp(in->plane[c].data, out->plane[c].data,
+                    in->plane[c].width, in->plane[c].height,
+                    in->plane[c].stride, out->plane[c].stride, ctx);
     }
 
     hb_buffer_copy_props(out, in);

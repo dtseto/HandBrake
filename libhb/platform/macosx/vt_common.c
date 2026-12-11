@@ -432,6 +432,17 @@ static int are_filters_supported(hb_list_t *filters)
 
         switch (filter->id)
         {
+        case HB_FILTER_LAPSHARP:
+        {
+            const char *implementation = filter->settings != NULL ?
+                hb_dict_get_string(filter->settings, "implementation") : NULL;
+            if (implementation != NULL && !strcasecmp(implementation, "vimage"))
+            {
+                supported = 0;
+                hb_deep_log(2, "videotoolbox: vImage Lapsharp requires CPU-addressable frames");
+            }
+            break;
+        }
             case HB_FILTER_ADAPTER:
             case HB_FILTER_VFR:
             case HB_FILTER_COMB_DETECT:
@@ -442,7 +453,6 @@ static int are_filters_supported(hb_list_t *filters)
             case HB_FILTER_ROTATE:
             case HB_FILTER_PAD:
             case HB_FILTER_GRAYSCALE:
-            case HB_FILTER_LAPSHARP:
             case HB_FILTER_UNSHARP:
             case HB_FILTER_RENDER_SUB:
             case HB_FILTER_FORMAT:

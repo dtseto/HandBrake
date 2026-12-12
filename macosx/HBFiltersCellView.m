@@ -11,13 +11,24 @@
 
 @implementation HBFiltersCellView
 
+- (IBAction)HB_hqdn3dNeonButtonChanged:(NSButton *)sender
+{
+    if ([self.objectValue isKindOfClass:[HBFilter class]])
+    {
+        HBFilter *filter = (HBFilter *)self.objectValue;
+        if (filter.supportsHQDN3DNeon)
+        {
+            filter.hqdn3dNeonEnabled = sender.state == NSControlStateValueOn;
+        }
+    }
+}
+
 - (void)setObjectValue:(id)objectValue
 {
     if (self.objectValue)
     {
         [self.presetsPopUpButton unbind:@"selectedValue"];
         [self.tunesPopUpButton unbind:@"selectedValue"];
-        [self.hqdn3dNeonButton unbind:@"value"];
     }
 
     [self willChangeValueForKey:@"objectValue"];
@@ -25,6 +36,9 @@
     [self didChangeValueForKey:@"objectValue"];
 
     self.hqdn3dNeonButton.hidden = YES;
+    self.hqdn3dNeonButton.state = NSControlStateValueOff;
+    self.hqdn3dNeonButton.target = nil;
+    self.hqdn3dNeonButton.action = NULL;
     if ([objectValue isKindOfClass:[HBFilter class]])
     {
         HBFilter *filter = (HBFilter *)objectValue;
@@ -40,14 +54,18 @@
                         withKeyPath:@"objectValue.tune"
                             options:@{NSValueTransformerBindingOption: tunesTransformer}];
 
-        self.hqdn3dNeonButton.hidden = !filter.supportsHQDN3DNeon;
+        BOOL supportsHQDN3DNeon = filter.supportsHQDN3DNeon;
+        self.hqdn3dNeonButton.hidden = !supportsHQDN3DNeon;
+        self.hqdn3dNeonButton.state = supportsHQDN3DNeon && filter.hqdn3dNeonEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+        if (supportsHQDN3DNeon)
+        {
+            self.hqdn3dNeonButton.target = self;
+            self.hqdn3dNeonButton.action = @selector(HB_hqdn3dNeonButtonChanged:);
+        }
         self.hqdn3dNeonButton.toolTip = NSLocalizedStringWithDefaultValue(
             @"HQDN3DNeonTooltip", nil, NSBundle.mainBundle,
             @"Experimental ARM NEON H/V path for 8-bit 4:2:0; other formats fall back to CPU.",
             @"HQDN3D experimental backend description");
-        [self.hqdn3dNeonButton bind:@"value" toObject:self
-                        withKeyPath:@"objectValue.hqdn3dNeonEnabled"
-                            options:nil];
     }
 }
 

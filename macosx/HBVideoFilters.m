@@ -69,6 +69,7 @@ NS_ASSUME_NONNULL_BEGIN
     preset[@"PictureDetelecine"]         = @"off";
     preset[@"PictureDebandPreset"]       = @"off";
     preset[@"PictureDenoisePreset"]      = @"off";
+    preset[@"PictureDenoiseBackend"]     = @"cpu";
     preset[@"PictureChromaSmoothPreset"] = @"off";
     preset[@"PictureSharpenPreset"]      = @"off";
     preset[@"PictureDeblockPreset"]      = @"off";
@@ -98,6 +99,10 @@ NS_ASSUME_NONNULL_BEGIN
                                                      preset:preset
                                                        tune:tune
                                                      custom:custom];
+        if (filter.filterID == HB_FILTER_HQDN3D)
+        {
+            filter.hqdn3dNeonEnabled = [filterPreset[@"PictureDenoiseBackend"] isEqualToString:@"neon"];
+        }
         filter.delegate = self;
         filter.undo = self.undo;
 

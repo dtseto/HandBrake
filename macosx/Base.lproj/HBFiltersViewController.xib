@@ -163,19 +163,29 @@
                                                                             </binding>
                                                                         </connections>
                                                                     </popUpButton>
+                                                                    <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="AB12-CD34-EF56">
+                                                                        <rect key="frame" x="370" y="0.0" width="255" height="20"/>
+                                                                        <buttonCell key="cell" type="check" title="HQDN3D NEON (experimental)" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="AB12-CD34-EF57">
+                                                                            <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+                                                                            <font key="font" metaFont="smallSystem"/>
+                                                                        </buttonCell>
+                                                                    </button>
                                                                 </subviews>
                                                                 <constraints>
                                                                     <constraint firstItem="a8o-62-dtb" firstAttribute="firstBaseline" secondItem="Cp6-ai-Atw" secondAttribute="firstBaseline" id="8yo-pf-Fwf"/>
                                                                     <constraint firstItem="ujC-lR-S3N" firstAttribute="firstBaseline" secondItem="a8o-62-dtb" secondAttribute="firstBaseline" id="beA-ad-1yD"/>
                                                                     <constraint firstItem="Cp6-ai-Atw" firstAttribute="firstBaseline" secondItem="KN9-FT-Wga" secondAttribute="firstBaseline" id="v8t-3J-hwp"/>
+                                                                    <constraint firstItem="AB12-CD34-EF56" firstAttribute="firstBaseline" secondItem="ujC-lR-S3N" secondAttribute="firstBaseline" id="AB12-CD34-EF58"/>
                                                                 </constraints>
                                                                 <visibilityPriorities>
                                                                     <integer value="1000"/>
                                                                     <integer value="1000"/>
                                                                     <integer value="1000"/>
                                                                     <integer value="1000"/>
+                                                                    <integer value="1000"/>
                                                                 </visibilityPriorities>
                                                                 <customSpacing>
+                                                                    <real value="3.4028234663852886e+38"/>
                                                                     <real value="3.4028234663852886e+38"/>
                                                                     <real value="3.4028234663852886e+38"/>
                                                                     <real value="3.4028234663852886e+38"/>
@@ -261,6 +271,7 @@
                                                     <outlet property="removeButton" destination="5wL-wE-M3G" id="F88-Eh-a6B"/>
                                                     <outlet property="textField" destination="xUL-FP-bVw" id="8nV-cc-Lbx"/>
                                                     <outlet property="tunesPopUpButton" destination="ujC-lR-S3N" id="HK4-hc-Ub7"/>
+                                                    <outlet property="hqdn3dNeonButton" destination="AB12-CD34-EF56" id="AB12-CD34-EF59"/>
                                                 </connections>
                                             </tableCellView>
                                         </prototypeCellViews>

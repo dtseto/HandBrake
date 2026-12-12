@@ -81,6 +81,26 @@
     [job applyPreset:preset];
 }
 
+- (void)testHQDN3DNeonBackendRoundTrip
+{
+    HBJob *job = [self.job copy];
+    [job.filters removeAll];
+    HBFilter *filter = [[HBFilter alloc] initWithFilter:@"hqdn3d"
+                                                  preset:@"ultralight"
+                                                    tune:nil
+                                                  custom:nil];
+    [job.filters insertObject:filter inFiltersAtIndex:0];
+    filter.hqdn3dNeonEnabled = YES;
+
+    HBMutablePreset *saved = [self.preset mutableCopy];
+    [job writeToPreset:saved];
+    XCTAssertEqualObjects(saved[@"PictureDenoiseBackend"], @"neon");
+
+    HBJob *reloaded = [[HBJob alloc] initWithTitle:self.title preset:saved];
+    XCTAssertNotNil(reloaded);
+    XCTAssertTrue(reloaded.filters.filters.firstObject.hqdn3dNeonEnabled);
+}
+
 - (void)testAudio
 {
     XCTAssertEqual(self.job.audio.tracks.count, 1);

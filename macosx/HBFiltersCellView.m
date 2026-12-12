@@ -5,6 +5,7 @@
  It may be used under the terms of the GNU General Public License. */
 
 #import "HBFiltersCellView.h"
+#import "HBFilter+UIAdditions.h"
 
 @import HandBrakeKit;
 
@@ -16,12 +17,14 @@
     {
         [self.presetsPopUpButton unbind:@"selectedValue"];
         [self.tunesPopUpButton unbind:@"selectedValue"];
+        [self.hqdn3dNeonButton unbind:@"value"];
     }
 
     [self willChangeValueForKey:@"objectValue"];
     [super setObjectValue:objectValue];
     [self didChangeValueForKey:@"objectValue"];
 
+    self.hqdn3dNeonButton.hidden = YES;
     if ([objectValue isKindOfClass:[HBFilter class]])
     {
         HBFilter *filter = (HBFilter *)objectValue;
@@ -36,6 +39,15 @@
         [self.tunesPopUpButton bind:@"selectedValue" toObject:self
                         withKeyPath:@"objectValue.tune"
                             options:@{NSValueTransformerBindingOption: tunesTransformer}];
+
+        self.hqdn3dNeonButton.hidden = !filter.supportsHQDN3DNeon;
+        self.hqdn3dNeonButton.toolTip = NSLocalizedStringWithDefaultValue(
+            @"HQDN3DNeonTooltip", nil, NSBundle.mainBundle,
+            @"Experimental ARM NEON H/V path for 8-bit 4:2:0; other formats fall back to CPU.",
+            @"HQDN3D experimental backend description");
+        [self.hqdn3dNeonButton bind:@"value" toObject:self
+                        withKeyPath:@"objectValue.hqdn3dNeonEnabled"
+                            options:nil];
     }
 }
 

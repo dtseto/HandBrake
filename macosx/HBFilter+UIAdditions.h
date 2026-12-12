@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSString *)localizedNameForFilterID:(int)filterID;
 
 @property (nonatomic, readonly) NSString *localizedName;
+@property (nonatomic, readonly) BOOL supportsHQDN3DNeon;
 @property (nonatomic, readonly) BOOL customSelected;
 
 @property (nonatomic, readonly) NSArray<NSString *> *presets;

@@ -100,6 +100,7 @@ static int     deband_custom       = 0;
 static char *  deband              = NULL;
 static int     hqdn3d_disable      = 0;
 static int     hqdn3d_custom       = 0;
+static int     hqdn3d_neon         = 0;
 static char *  hqdn3d              = NULL;
 static int     nlmeans_disable     = 0;
 static int     nlmeans_custom      = 0;
@@ -2316,6 +2317,7 @@ static void ShowHelp(void)
     showFilterDefault(out, HB_FILTER_HQDN3D);
     fprintf( out,
 "   --no-hqdn3d             Disable preset hqdn3d filter\n"
+"   --hqdn3d-neon           Opt in to exact ARM NEON HQDN3D (8-bit 4:2:0)\n"
 "   --denoise[=string]      Legacy alias for '--hqdn3d'\n"
 "   --bm3d[=string]         Denoise video with BM3D advanced denoising\n");
     showFilterPresets(out, HB_FILTER_BM3D);
@@ -2810,6 +2812,7 @@ static int ParseOptions( int argc, char ** argv )
     #define AUDIO_LOUDNORM                350
     #define FILTER_LAPSHARP_VIMAGE        351
     #define FILTER_DEBLOCK_VIMAGE         352
+    #define FILTER_HQDN3D_NEON            353
 
     for( ;; )
     {
@@ -2928,6 +2931,7 @@ static int ParseOptions( int argc, char ** argv )
             { "denoise",     optional_argument, NULL,    '8' },
             { "hqdn3d",      optional_argument, NULL,    '8' },
             { "no-hqdn3d",   no_argument,       &hqdn3d_disable,      1 },
+            { "hqdn3d-neon", no_argument,       &hqdn3d_neon,         1 },
             { "bm3d",        optional_argument, NULL,    FILTER_BM3D },
             { "no-bm3d",     no_argument,       &bm3d_disable,        1 },
             { "nlmeans",     optional_argument, NULL,    FILTER_NLMEANS },
@@ -3470,6 +3474,9 @@ static int ParseOptions( int argc, char ** argv )
                 {
                     hqdn3d = strdup(hb_filter_param_get_default_preset(HB_FILTER_HQDN3D));
                 }
+                break;
+            case FILTER_HQDN3D_NEON:
+                hqdn3d_neon = 1;
                 break;
             case FILTER_DEBAND:
                 free(deband);
@@ -4229,6 +4236,11 @@ static int ParseOptions( int argc, char ** argv )
         }
     }
 
+    if (hqdn3d_neon && hqdn3d_disable)
+    {
+        fprintf(stderr, "Incompatible options --hqdn3d-neon and --no-hqdn3d\n");
+        return -1;
+    }
     if (hqdn3d != NULL)
     {
         if (hqdn3d_disable)
@@ -5481,6 +5493,10 @@ static hb_dict_t * PreparePreset(const char *preset_name)
             hb_dict_set(preset, "PictureDenoiseCustom",
                         hb_value_string(hqdn3d));
         }
+    }
+    if (hqdn3d_neon)
+    {
+        hb_dict_set_string(preset, "PictureDenoiseBackend", "neon");
     }
     if (bm3d_disable && !strcasecmp(s, "bm3d"))
     {

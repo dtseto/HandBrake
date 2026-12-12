@@ -197,6 +197,16 @@ extern NSString * const HBFiltersChangedNotification;
     [self postChangedNotification];
 }
 
+- (void)setHqdn3dNeonEnabled:(BOOL)enabled
+{
+    if (_hqdn3dNeonEnabled != enabled)
+    {
+        [[self.undo prepareWithInvocationTarget:self] setHqdn3dNeonEnabled:_hqdn3dNeonEnabled];
+    }
+    _hqdn3dNeonEnabled = enabled;
+    [self postChangedNotification];
+}
+
 - (BOOL)validateCustom:(id *)ioValue error:(NSError * __autoreleasing *)outError
 {
     BOOL retval = YES;
@@ -244,6 +254,7 @@ extern NSString * const HBFiltersChangedNotification;
         copy->_preset = [_preset copy];
         copy->_tune = [_tune copy];
         copy->_custom = [_custom copy];
+        copy->_hqdn3dNeonEnabled = _hqdn3dNeonEnabled;
     }
 
     return copy;
@@ -258,12 +269,13 @@ extern NSString * const HBFiltersChangedNotification;
 
 - (void)encodeWithCoder:(NSCoder *)coder
 {
-    [coder encodeInt:1 forKey:@"HBFilterVersion"];
+    [coder encodeInt:2 forKey:@"HBFilterVersion"];
 
     encodeInt(_filterID);
     encodeObject(_preset);
     encodeObject(_tune);
     encodeObject(_custom);
+    encodeBool(_hqdn3dNeonEnabled);
 }
 
 - (instancetype)initWithCoder:(NSCoder *)decoder
@@ -274,6 +286,7 @@ extern NSString * const HBFiltersChangedNotification;
     decodeObjectOrFail(_preset, NSString);
     decodeObject(_tune, NSString);
     decodeObject(_custom, NSString);
+    decodeBool(_hqdn3dNeonEnabled);
 
     _notificationsEnabled = YES;
 
@@ -314,6 +327,10 @@ fail:
              self.filterID == HB_FILTER_NLMEANS ||
              self.filterID == HB_FILTER_BM3D)
     {
+        if (self.filterID == HB_FILTER_HQDN3D)
+        {
+            preset[@"PictureDenoiseBackend"] = self.hqdn3dNeonEnabled ? @"neon" : @"cpu";
+        }
         preset[@"PictureDenoiseFilter"] = @(hb_filter_get_short_name(self.filterID));
         preset[@"PictureDenoisePreset"] = self.preset;
         preset[@"PictureDenoiseTune"]   = self.tune;

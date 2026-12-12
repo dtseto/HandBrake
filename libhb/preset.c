@@ -1658,6 +1658,8 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
     {
         int filter_id = denoise;
         const char *denoise_preset, *denoise_tune, *denoise_custom;
+        const char *denoise_backend = hb_value_get_string(
+            hb_dict_get(preset, "PictureDenoiseBackend"));
         denoise_preset = hb_value_get_string(
                             hb_dict_get(preset, "PictureDenoisePreset"));
         if (denoise_preset != NULL)
@@ -1679,6 +1681,11 @@ int hb_preset_apply_filters(const hb_dict_t *preset, hb_dict_t *job_dict)
             }
             else if (!hb_dict_get_bool(filter_settings, "disable"))
             {
+                if (filter_id == HB_FILTER_HQDN3D && denoise_backend != NULL &&
+                    !strcasecmp(denoise_backend, "neon"))
+                {
+                    hb_dict_set_string(filter_settings, "implementation", "neon");
+                }
                 filter_dict = hb_dict_init();
                 hb_dict_set(filter_dict, "ID", hb_value_int(filter_id));
                 hb_dict_set(filter_dict, "Settings", filter_settings);

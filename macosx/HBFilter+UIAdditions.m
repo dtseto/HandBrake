@@ -65,6 +65,11 @@ static NSDictionary * filterParamsToNamesDict(hb_filter_param_t * (f)(int), int 
 
 @implementation HBFilter (UIAdditions)
 
+- (BOOL)supportsHQDN3DNeon
+{
+    return self.filterID == HB_FILTER_HQDN3D;
+}
+
 - (BOOL)customSelected
 {
     return [self.preset isEqualToString:@"custom"];

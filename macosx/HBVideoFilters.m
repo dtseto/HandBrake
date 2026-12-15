@@ -72,7 +72,9 @@ NS_ASSUME_NONNULL_BEGIN
     preset[@"PictureDenoiseBackend"]     = @"cpu";
     preset[@"PictureChromaSmoothPreset"] = @"off";
     preset[@"PictureSharpenPreset"]      = @"off";
+    preset[@"PictureSharpenBackend"]     = @"cpu";
     preset[@"PictureDeblockPreset"]      = @"off";
+    preset[@"PictureDeblockBackend"]     = @"cpu";
     preset[@"VideoGrayScale"]            = @NO;
     preset[@"PictureColorspacePreset"]   = @"off";
 
@@ -103,6 +105,10 @@ NS_ASSUME_NONNULL_BEGIN
         {
             filter.hqdn3dNeonEnabled = [filterPreset[@"PictureDenoiseBackend"] isEqualToString:@"neon"];
         }
+        else if (filter.filterID == HB_FILTER_LAPSHARP)
+        {
+            filter.vimageEnabled = [filterPreset[@"PictureSharpenBackend"] isEqualToString:@"vimage"];
+        }
         filter.delegate = self;
         filter.undo = self.undo;
 
@@ -125,6 +131,10 @@ NS_ASSUME_NONNULL_BEGIN
                                                      preset:preset
                                                        tune:tune
                                                      custom:custom];
+        if (filter.filterID == HB_FILTER_DEBLOCK)
+        {
+            filter.vimageEnabled = [filterPreset[@"PictureDeblockBackend"] isEqualToString:@"vimage"];
+        }
         filter.delegate = self;
         filter.undo = self.undo;
 

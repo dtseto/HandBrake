@@ -22,6 +22,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *tune;
 @property (nonatomic, copy) NSString *custom;
 @property (nonatomic) BOOL hqdn3dNeonEnabled;
+@property (nonatomic) BOOL vimageEnabled;
 
 @property (nonatomic, weak, nullable) id<HBFilterDelegate> delegate;
 @property (nonatomic, weak, nullable) NSUndoManager *undo;

@@ -9,7 +9,47 @@
 
 @import HandBrakeKit;
 
+static void *HBAccelerationObservationContext = &HBAccelerationObservationContext;
+
 @implementation HBFiltersCellView
+
+- (void)HB_stopObservingFilter:(id)object
+{
+    if ([object isKindOfClass:[HBFilter class]])
+    {
+        HBFilter *filter = object;
+        if (filter.supportsHQDN3DNeon)
+            [filter removeObserver:self forKeyPath:@"hqdn3dNeonEnabled" context:HBAccelerationObservationContext];
+        else if (filter.supportsVimage)
+            [filter removeObserver:self forKeyPath:@"vimageEnabled" context:HBAccelerationObservationContext];
+    }
+}
+
+- (void)dealloc
+{
+    [self HB_stopObservingFilter:self.objectValue];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+{
+    if (context != HBAccelerationObservationContext)
+    {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    HBFilter *filter = object;
+    BOOL enabled = filter.supportsHQDN3DNeon ? filter.hqdn3dNeonEnabled : filter.vimageEnabled;
+    self.hqdn3dNeonButton.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
+    [self HB_updateAccelerationTitle];
+}
+
+- (void)HB_updateAccelerationTitle
+{
+    HBFilter *filter = (HBFilter *)self.objectValue;
+    NSString *backend = filter.supportsHQDN3DNeon ? @"HQDN3D NEON" : @"Accelerate/vImage";
+    NSString *state = self.hqdn3dNeonButton.state == NSControlStateValueOn ? @"ON (requested)" : @"OFF";
+    self.hqdn3dNeonButton.title = [NSString stringWithFormat:@"%@: %@", backend, state];
+}
 
 - (IBAction)HB_hqdn3dNeonButtonChanged:(NSButton *)sender
 {
@@ -20,11 +60,17 @@
         {
             filter.hqdn3dNeonEnabled = sender.state == NSControlStateValueOn;
         }
+        else if (filter.supportsVimage)
+        {
+            filter.vimageEnabled = sender.state == NSControlStateValueOn;
+        }
+        [self HB_updateAccelerationTitle];
     }
 }
 
 - (void)setObjectValue:(id)objectValue
 {
+    [self HB_stopObservingFilter:self.objectValue];
     if (self.objectValue)
     {
         [self.presetsPopUpButton unbind:@"selectedValue"];
@@ -55,17 +101,21 @@
                             options:@{NSValueTransformerBindingOption: tunesTransformer}];
 
         BOOL supportsHQDN3DNeon = filter.supportsHQDN3DNeon;
-        self.hqdn3dNeonButton.hidden = !supportsHQDN3DNeon;
-        self.hqdn3dNeonButton.state = supportsHQDN3DNeon && filter.hqdn3dNeonEnabled ? NSControlStateValueOn : NSControlStateValueOff;
-        if (supportsHQDN3DNeon)
+        BOOL supportsVimage = filter.supportsVimage;
+        self.hqdn3dNeonButton.hidden = !(supportsHQDN3DNeon || supportsVimage);
+        self.hqdn3dNeonButton.state = ((supportsHQDN3DNeon && filter.hqdn3dNeonEnabled) ||
+                                      (supportsVimage && filter.vimageEnabled)) ? NSControlStateValueOn : NSControlStateValueOff;
+        if (supportsHQDN3DNeon || supportsVimage)
         {
             self.hqdn3dNeonButton.target = self;
             self.hqdn3dNeonButton.action = @selector(HB_hqdn3dNeonButtonChanged:);
+            [filter addObserver:self forKeyPath:supportsHQDN3DNeon ? @"hqdn3dNeonEnabled" : @"vimageEnabled"
+                       options:0 context:HBAccelerationObservationContext];
         }
-        self.hqdn3dNeonButton.toolTip = NSLocalizedStringWithDefaultValue(
-            @"HQDN3DNeonTooltip", nil, NSBundle.mainBundle,
-            @"Experimental ARM NEON H/V path for 8-bit 4:2:0; other formats fall back to CPU.",
-            @"HQDN3D experimental backend description");
+        [self HB_updateAccelerationTitle];
+        self.hqdn3dNeonButton.toolTip = supportsHQDN3DNeon ?
+            @"Opt in to ARM NEON for 8-bit planar 4:2:0; unsupported input uses CPU. Check the Activity Log for the selected path." :
+            @"Opt in to Accelerate/vImage for 8-bit planar 4:2:0; Deblock supports weak settings only. Unsupported input or settings use CPU. Check the Activity Log for the selected path.";
     }
 }
 

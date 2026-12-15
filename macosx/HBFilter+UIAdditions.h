@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly) NSString *localizedName;
 @property (nonatomic, readonly) BOOL supportsHQDN3DNeon;
+@property (nonatomic, readonly) BOOL supportsVimage;
 @property (nonatomic, readonly) BOOL customSelected;
 
 @property (nonatomic, readonly) NSArray<NSString *> *presets;

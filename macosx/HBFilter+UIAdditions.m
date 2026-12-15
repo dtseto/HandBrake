@@ -70,6 +70,11 @@ static NSDictionary * filterParamsToNamesDict(hb_filter_param_t * (f)(int), int 
     return self.filterID == HB_FILTER_HQDN3D;
 }
 
+- (BOOL)supportsVimage
+{
+    return self.filterID == HB_FILTER_DEBLOCK || self.filterID == HB_FILTER_LAPSHARP;
+}
+
 - (BOOL)customSelected
 {
     return [self.preset isEqualToString:@"custom"];

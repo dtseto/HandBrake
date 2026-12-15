@@ -207,6 +207,16 @@ extern NSString * const HBFiltersChangedNotification;
     [self postChangedNotification];
 }
 
+- (void)setVimageEnabled:(BOOL)enabled
+{
+    if (_vimageEnabled != enabled)
+    {
+        [[self.undo prepareWithInvocationTarget:self] setVimageEnabled:_vimageEnabled];
+    }
+    _vimageEnabled = enabled;
+    [self postChangedNotification];
+}
+
 - (BOOL)validateCustom:(id *)ioValue error:(NSError * __autoreleasing *)outError
 {
     BOOL retval = YES;
@@ -255,6 +265,7 @@ extern NSString * const HBFiltersChangedNotification;
         copy->_tune = [_tune copy];
         copy->_custom = [_custom copy];
         copy->_hqdn3dNeonEnabled = _hqdn3dNeonEnabled;
+        copy->_vimageEnabled = _vimageEnabled;
     }
 
     return copy;
@@ -276,6 +287,7 @@ extern NSString * const HBFiltersChangedNotification;
     encodeObject(_tune);
     encodeObject(_custom);
     encodeBool(_hqdn3dNeonEnabled);
+    encodeBool(_vimageEnabled);
 }
 
 - (instancetype)initWithCoder:(NSCoder *)decoder
@@ -287,6 +299,10 @@ extern NSString * const HBFiltersChangedNotification;
     decodeObject(_tune, NSString);
     decodeObject(_custom, NSString);
     decodeBool(_hqdn3dNeonEnabled);
+    if ([decoder containsValueForKey:@"_vimageEnabled"])
+    {
+        decodeBool(_vimageEnabled);
+    }
 
     _notificationsEnabled = YES;
 
@@ -345,6 +361,10 @@ fail:
     else if (self.filterID == HB_FILTER_LAPSHARP ||
              self.filterID == HB_FILTER_UNSHARP)
     {
+        if (self.filterID == HB_FILTER_LAPSHARP)
+        {
+            preset[@"PictureSharpenBackend"] = self.vimageEnabled ? @"vimage" : @"cpu";
+        }
         preset[@"PictureSharpenFilter"] = @(hb_filter_get_short_name(self.filterID));
         preset[@"PictureSharpenPreset"] = self.preset;
         preset[@"PictureSharpenTune"]   = self.tune;
@@ -352,6 +372,7 @@ fail:
     }
     else if (self.filterID == HB_FILTER_DEBLOCK)
     {
+        preset[@"PictureDeblockBackend"] = self.vimageEnabled ? @"vimage" : @"cpu";
         preset[@"PictureDeblockPreset"] = self.preset;
         preset[@"PictureDeblockTune"]   = self.tune;
         preset[@"PictureDeblockCustom"] = self.custom;

@@ -166,7 +166,7 @@
                                                                     <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="AB12-CD34-EF56">
                                                                         <rect key="frame" x="370" y="0.0" width="255" height="20"/>
                                                                         <buttonCell key="cell" type="check" title="HQDN3D NEON (experimental)" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="AB12-CD34-EF57">
-                                                                            <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+                                                                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                                                             <font key="font" metaFont="smallSystem"/>
                                                                         </buttonCell>
                                                                     </button>

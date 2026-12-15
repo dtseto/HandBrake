@@ -583,6 +583,10 @@
         {
             hb_dict_set_string(filter_dict, "implementation", "neon");
         }
+        else if (filter_dict != NULL && (f.filterID == HB_FILTER_DEBLOCK || f.filterID == HB_FILTER_LAPSHARP) && f.vimageEnabled)
+        {
+            hb_dict_set_string(filter_dict, "implementation", "vimage");
+        }
         filter = hb_filter_init(f.filterID);
         hb_add_filter_dict(filter_list, filter, filter_dict);
         hb_value_free(&filter_dict);
